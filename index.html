@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Air Fryer Converter</title>
+<meta name="claude:search" content="An air fryer calculator. Add one or more foods with the oven temperature and time from the packet and it shows the air fryer equivalent for each, using the 20/20 rule of thumb (20 percent less time, 20 degrees lower). With several foods it suggests a shared temperature and a staggered timeline so everything finishes together. Light and dark themes, works on phones.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#faf8f5;--card:#fff;--ink:#1f1b16;--mute:#6b645b;--line:#e4ddd2;--acc:#d9531e;--accink:#fff;--res:#fff1ea}
+@media (prefers-color-scheme:dark){:root{--bg:#161412;--card:#201d1a;--ink:#f3eee8;--mute:#9f978c;--line:#34302b;--acc:#ff7a45;--accink:#1a0d06;--res:#2a1e17}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px 16px 40px}
+main{max-width:460px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{font-size:1.5rem;margin:8px 0 2px}
+h2{font-size:1rem;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 20px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:4px}
+input[type=number],input[type=text]{width:100%;font:inherit;font-size:1.15rem;font-weight:600;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+input[type=text]{font-weight:500}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.seg button{flex:1;padding:10px;font:inherit;border:0;background:transparent;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--accink);font-weight:600}
+.food{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.food:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.fr{display:flex;gap:10px;align-items:flex-end;margin-top:10px}
+.fr>div{flex:1;min-width:0}
+.fh{display:flex;gap:10px;align-items:flex-end}
+.fh>div{flex:1;min-width:0}
+.x{flex:none;width:42px;height:42px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--mute);font-size:1.2rem;cursor:pointer}
+.add{width:100%;margin-top:16px;padding:12px;font:inherit;font-weight:600;border:1px dashed var(--acc);border-radius:12px;background:transparent;color:var(--acc);cursor:pointer}
+</style>
+<h1>Air fryer converter</h1>
+<p class="sub">Oven instructions in, air fryer settings out. Add as many foods as you like.</p>
+
+<div class="card">
+  <div class="seg" role="group" aria-label="Temperature unit">
+    <button id="uC" aria-pressed="true" type="button">°C</button>
+    <button id="uF" aria-pressed="false" type="button">°F</button>
+  </div>
+  <div id="foods"></div>
+  <button class="add" id="add" type="button">+ Add another food</button>
+</div>
+
+<style>
+.result{background:var(--res);border-color:transparent}
+.res{padding:12px 0;border-top:1px solid var(--line)}
+.res:first-of-type{border-top:0;padding-top:0}
+.res:last-of-type{padding-bottom:0}
+.rn{font-weight:600;margin-bottom:4px}
+.big{display:flex;gap:12px}
+.big>div{flex:1}
+.big .v{font-size:2rem;font-weight:700;line-height:1.1;color:var(--acc)}
+.big .l{font-size:.8rem;color:var(--mute)}
+.small{margin:6px 0 0;font-size:.85rem;color:var(--mute)}
+.small b{color:var(--ink)}
+</style>
+<div class="card result" aria-live="polite">
+  <h2>Air fryer settings</h2>
+  <div id="results"></div>
+</div>
+
+<style>
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.tl li:first-child{border-top:0}
+.tl .at{flex:none;width:64px;font-weight:700;color:var(--acc)}
+.warn{margin:12px 0 0;font-size:.85rem;color:var(--mute);line-height:1.5}
+</style>
+<div class="card" id="together" hidden>
+  <h2>Cooking them together</h2>
+  <p class="small" id="tsum" style="margin:0 0 10px"></p>
+  <ol class="tl" id="tl"></ol>
+  <p class="warn" id="twarn"></p>
+</div>
+
+<style>
+details{font-size:.9rem;color:var(--mute)}
+summary{cursor:pointer;color:var(--ink)}
+.tw{display:flex;gap:12px;margin:12px 0}
+.tw>div{flex:1}
+.fine{margin:10px 0 0;line-height:1.5}
+</style>
+<details>
+  <summary>Adjust the rule</summary>
+  <div class="tw">
+    <div><label for="dT" id="dTl">Degrees off (°C)</label><input id="dT" type="number" inputmode="numeric" value="20" min="0"></div>
+    <div><label for="dP">Percent off time</label><input id="dP" type="number" inputmode="numeric" value="20" min="0" max="90"></div>
+  </div>
+  <p class="fine">It is a rule of thumb, not science. Air fryers vary, and small or thin food can cook faster than the maths says. Check a few minutes early, and shake or flip halfway. If the oven instructions are for a fan oven, the 20 degrees off is already roughly built in, so you may only want to cut the time.</p>
+</details>
+
+<script>
+(function(){
+  var unit='C';
+  var foods=[
+    {name:'Chips',temp:200,mins:20},
+    {name:'Chicken Kievs',temp:180,mins:12}
+  ];
+  var $=function(id){return document.getElementById(id)};
+
+  function fmt(m){
+    var total=Math.round(m*60/15)*15, mm=Math.floor(total/60), ss=total%60;
+    if(total===0)return '0 min';
+    if(ss===0)return mm+' min';
+    if(mm===0)return ss+' sec';
+    return mm+' min '+ss+' sec';
+  }
+  function clock(m){
+    var total=Math.round(m*60/15)*15, mm=Math.floor(total/60), ss=total%60;
+    return mm+':'+(ss<10?'0':'')+ss;
+  }
+  function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
+  function label(f,i){return f.name&&f.name.trim()?f.name.trim():'Food '+(i+1)}
+
+  function renderRows(){
+    var box=$('foods');
+    box.innerHTML='';
+    foods.forEach(function(f,i){
+      var d=document.createElement('div');
+      d.className='food';
+      d.innerHTML=
+        '<div class="fh"><div><label for="n'+i+'">Food</label><input id="n'+i+'" type="text" value="'+esc(f.name).replace(/"/g,'&quot;')+'" placeholder="e.g. Fish fingers"></div>'+
+        (foods.length>1?'<button class="x" type="button" aria-label="Remove '+esc(label(f,i)).replace(/"/g,'&quot;')+'">×</button>':'')+'</div>'+
+        '<div class="fr"><div><label for="t'+i+'">Oven temp (°'+unit+')</label><input id="t'+i+'" type="number" inputmode="numeric" min="0" value="'+f.temp+'"></div>'+
+        '<div><label for="m'+i+'">Time (minutes)</label><input id="m'+i+'" type="number" inputmode="decimal" min="0" step="1" value="'+f.mins+'"></div></div>';
+      box.appendChild(d);
+      d.querySelector('#n'+i).addEventListener('input',function(e){f.name=e.target.value;calc()});
+      d.querySelector('#t'+i).addEventListener('input',function(e){f.temp=parseFloat(e.target.value);calc()});
+      d.querySelector('#m'+i).addEventListener('input',function(e){f.mins=parseFloat(e.target.value);calc()});
+      var x=d.querySelector('.x');
+      if(x)x.addEventListener('click',function(){foods.splice(i,1);renderRows();calc()});
+    });
+  }
+
+  function calc(){
+    var dT=parseFloat($('dT').value), dP=parseFloat($('dP').value);
+    if(isNaN(dT))dT=0; if(isNaN(dP))dP=0;
+    var out=[];
+    foods.forEach(function(f,i){
+      if(isNaN(f.temp)||isNaN(f.mins)||f.temp<=0||f.mins<=0)return;
+      out.push({name:label(f,i),t:Math.max(0,f.temp-dT),m:f.mins*(1-dP/100)});
+    });
+    var res=$('results');
+    if(!out.length){res.innerHTML='<p class="small">Enter a temperature and time to see the result.</p>';$('together').hidden=true;return}
+    res.innerHTML=out.map(function(o){
+      return '<div class="res"><div class="rn">'+esc(o.name)+'</div>'+
+        '<div class="big"><div><div class="l">Temperature</div><div class="v">'+Math.round(o.t)+'°'+unit+'</div></div>'+
+        '<div><div class="l">Time</div><div class="v">'+fmt(o.m)+'</div></div></div>'+
+        '<p class="small">Start checking at <b>'+fmt(o.m*0.75)+'</b>.</p></div>';
+    }).join('');
+    together(out);
+  }
+
+  function together(out){
+    var el=$('together');
+    if(out.length<2){el.hidden=true;return}
+    var temps=out.map(function(o){return o.t});
+    var lo=Math.min.apply(null,temps), hi=Math.max.apply(null,temps);
+    var same=(hi-lo)<1;
+    var shared=same?Math.round(hi):Math.round((lo+hi)/2/5)*5;
+    var perUnit=unit==='C'?1:5/9; // % time change per degree, 1% per °C
+    var items=out.map(function(o){
+      var pct=(shared-o.t)*perUnit; // hotter than own temp = less time
+      var f=Math.min(1.5,Math.max(0.5,1-pct/100));
+      return {name:o.name,secs:Math.round(o.m*f*60/15)*15};
+    }).sort(function(a,b){return b.secs-a.secs});
+    var total=items[0].secs;
+    var starts=[];
+    items.forEach(function(it){var s=total-it.secs;if(starts.indexOf(s)<0)starts.push(s)});
+    starts.sort(function(a,b){return a-b});
+    var html='';
+    starts.forEach(function(s,i){
+      var end=i+1<starts.length?starts[i+1]:total;
+      var added=items.filter(function(it){return total-it.secs===s}).map(function(it){return it.name});
+      var inNow=items.filter(function(it){return total-it.secs<=s}).length;
+      var dur=fmt((end-s)/60);
+      var verb=i===0?'Put in ':'Add ';
+      var tail=(i+1<starts.length)?' and cook for ':' and cook for ';
+      var what=(i===0)
+        ? '<b>'+esc(joinNames(added))+'</b>'
+        : '<b>'+esc(joinNames(added))+'</b>';
+      var more=i===0?'':' more';
+      var line;
+      if(i===0&&starts.length===1)line='Put in <b>everything</b> and cook for <b>'+dur+'</b>.';
+      else if(i===starts.length-1)line='Add '+what+', then cook it all for <b>'+dur+'</b>'+'.';
+      else line=verb+what+' and cook for <b>'+dur+'</b>.';
+      if(i===0&&starts.length>1)line='Put in '+what+' and cook for <b>'+dur+'</b>.';
+      html+='<li><span class="at">Step '+(i+1)+'</span><span>'+line+'</span></li>';
+    });
+    html+='<li><span class="at">Done</span><span>Total time <b>'+fmt(total/60)+'</b>.</span></li>';
+    $('tsum').innerHTML=same
+      ? 'Same temperature for all: set the air fryer to <b>'+shared+'°'+unit+'</b>.'
+      : 'Set the air fryer to <b>'+shared+'°'+unit+'</b> for everything, a compromise between '+Math.round(lo)+'° and '+Math.round(hi)+'°.';
+    $('tl').innerHTML=html;
+    $('twarn').textContent=same
+      ? 'Times are staggered so everything finishes together. Check and shake or flip once everything is in.'
+      : 'Times are adjusted for the compromise temperature using a rough guess of 1% per °C (longer if cooler, shorter if hotter). It is only an estimate, so check early, and make sure poultry is piping hot all the way through.';
+    el.hidden=false;
+  }
+  function joinNames(a){
+    if(a.length<2)return a.join('');
+    return a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+  }
+
+  function setUnit(u){
+    if(u===unit)return;
+    var d=parseFloat($('dT').value);
+    foods.forEach(function(f){
+      if(isNaN(f.temp))return;
+      f.temp=Math.round(u==='F'?f.temp*9/5+32:(f.temp-32)*5/9);
+    });
+    if(!isNaN(d))$('dT').value=Math.round(u==='F'?d*9/5:d*5/9);
+    unit=u;
+    $('uC').setAttribute('aria-pressed',u==='C');
+    $('uF').setAttribute('aria-pressed',u==='F');
+    $('dTl').textContent='Degrees off (°'+u+')';
+    renderRows();calc();
+  }
+
+  $('uC').onclick=function(){setUnit('C')};
+  $('uF').onclick=function(){setUnit('F')};
+  $('add').onclick=function(){
+    var last=foods[foods.length-1];
+    foods.push({name:'',temp:last?last.temp:200,mins:last?last.mins:15});
+    renderRows();calc();
+    var n=$('n'+(foods.length-1));if(n)n.focus();
+  };
+  ['dT','dP'].forEach(function(id){$(id).addEventListener('input',calc)});
+  renderRows();calc();
+})();
+</script>
+</main>
+</body>
+</html>
