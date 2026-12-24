@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Air Fryer Converter</title>
-<meta name="claude:search" content="An air fryer calculator. Add one or more foods with the oven temperature and time from the packet and it shows the air fryer equivalent for each, using the 20/20 rule of thumb (20 percent less time, 20 degrees lower). With several foods it suggests a shared temperature and a staggered timeline so everything finishes together. Light and dark themes, works on phones.">
+<meta name="claude:search" content="An air fryer and microwave calculator. The air fryer tab turns oven temperatures and times from the packet into air fryer settings with the 20/20 rule of thumb, and staggers several foods so everything finishes together. The microwave tab turns a packet time for one wattage, such as 800W, into the time for yours, such as 700W. Light and dark themes, works on phones.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{--bg:#faf8f5;--card:#fff;--ink:#1f1b16;--mute:#6b645b;--line:#e4ddd2;--acc:#d9531e;--accink:#fff;--res:#fff1ea}
@@ -27,7 +27,7 @@ input[type=text]{font-weight:500}
 input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
 .seg button{flex:1;padding:10px;font:inherit;border:0;background:transparent;color:var(--mute);cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--acc);color:var(--accink);font-weight:600}
+.seg button[aria-pressed=true],.seg button[aria-selected=true]{background:var(--acc);color:var(--accink);font-weight:600}
 .food{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
 .food:first-of-type{border-top:0;padding-top:0;margin-top:0}
 .fr{display:flex;gap:10px;align-items:flex-end;margin-top:10px}
@@ -37,6 +37,12 @@ input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid
 .x{flex:none;width:42px;height:42px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--mute);font-size:1.2rem;cursor:pointer}
 .add{width:100%;margin-top:16px;padding:12px;font:inherit;font-weight:600;border:1px dashed var(--acc);border-radius:12px;background:transparent;color:var(--acc);cursor:pointer}
 </style>
+<div class="seg" role="tablist" aria-label="What are you cooking with?">
+  <button id="tabA" role="tab" type="button" aria-controls="air" aria-selected="true">Air fryer</button>
+  <button id="tabM" role="tab" type="button" aria-controls="micro" aria-selected="false">Microwave</button>
+</div>
+
+<section id="air" role="tabpanel" aria-labelledby="tabA">
 <h1>Air fryer converter</h1>
 <p class="sub">Oven instructions in, air fryer settings out. Add as many foods as you like.</p>
 
@@ -102,6 +108,61 @@ summary{cursor:pointer;color:var(--ink)}
 .disc b{color:var(--ink)}
 </style>
 <p class="disc"><b>About these settings.</b> This converter uses the 20/20 rule of thumb: reduce the oven temperature by 20°C and the cooking time by 20%. It is a general guideline only. Results vary between air fryers and types of food, so treat the figures as a starting point. Always check that food is cooked through and piping hot before serving, and follow any manufacturer instructions.</p>
+</section>
+
+<style>
+.w{position:relative}
+.w input{padding-right:34px}
+.w::after{content:"W";position:absolute;right:13px;bottom:10px;font-weight:600;color:var(--mute)}
+.pick{margin:12px 0 0}
+.pick button{padding:10px 2px}
+.one{font-size:2.5rem;font-weight:700;line-height:1.1;color:var(--acc)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 4px;border-top:1px solid var(--line);text-align:right}
+thead th{border-top:0;font-size:.8rem;font-weight:400;color:var(--mute);vertical-align:bottom}
+th:first-child{text-align:left}
+tbody th{font-weight:400}
+td{font-weight:600;color:var(--ink)}
+.tips{margin:10px 0 0;padding-left:20px;line-height:1.5}
+.tips li{margin-bottom:8px}
+#micro details{margin-top:14px}
+</style>
+<section id="micro" role="tabpanel" aria-labelledby="tabM" hidden>
+<h1>Microwave converter</h1>
+<p class="sub">Packet never lists your wattage? Put in what it does say and get the time for yours.</p>
+
+<div class="card">
+  <div class="fr" style="margin-top:0">
+    <div><label for="wp">The packet is for</label><div class="w"><input id="wp" type="number" inputmode="numeric" min="100" max="2000"></div></div>
+    <div><label for="wm">Your microwave</label><div class="w"><input id="wm" type="number" inputmode="numeric" min="100" max="2000"></div></div>
+  </div>
+  <div class="seg pick" id="pick" role="group" aria-label="Common packet wattages"></div>
+  <div id="steps" style="margin-top:16px"></div>
+  <button class="add" id="addstep" type="button">+ Add another step</button>
+</div>
+
+<div class="card result" aria-live="polite">
+  <h2 id="mh"></h2>
+  <div id="mres"></div>
+</div>
+
+<details>
+  <summary id="cs"></summary>
+  <table><thead id="ch"></thead><tbody id="cb"></tbody></table>
+</details>
+
+<details>
+  <summary>Awkward packets</summary>
+  <ul class="tips">
+    <li><b>More than one wattage?</b> Use the one closest to yours.</li>
+    <li><b>Says medium, or 50%?</b> Set yours to the same level and use the time shown here.</li>
+    <li><b>Standing time</b> stays the same, so don’t add it as a step.</li>
+    <li><b>A letter from A to E?</b> Match it to the letter on the front of your microwave, if it has one. No sums needed.</li>
+  </ul>
+</details>
+
+<p class="disc"><b>About these times.</b> The packet time is scaled by the difference in power, then rounded up to the next 10 seconds. It is a general guideline only, because microwaves and portion sizes vary. Stir or turn the food when the packet says to, and always check it is piping hot all the way through before serving.</p>
+</section>
 
 <script>
 (function(){
@@ -241,6 +302,71 @@ summary{cursor:pointer;color:var(--ink)}
   };
   ['dT','dP'].forEach(function(id){$(id).addEventListener('input',calc)});
   renderRows();calc();
+})();
+
+// Microwave tab. The food needs the same energy whatever the power, so time = packet time x packet watts / your watts
+(function(){
+  var KEY='air-fryer-converter', $=function(id){return document.getElementById(id)};
+  var s={tab:'air',mine:700,pack:800}, steps=[{m:4,s:0}], COMMON=[750,800,850,900,1000];
+  try{var old=JSON.parse(localStorage.getItem(KEY)||'{}');for(var k in s)if(old&&typeof old[k]===typeof s[k])s[k]=old[k]}catch(e){}
+  function keep(){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+
+  // rounds up, because a bit over beats cold in the middle
+  function yours(secs,pack){return pack===s.mine?secs:Math.ceil(secs*pack/s.mine/10-1e-9)*10}
+  function words(t){
+    var m=Math.floor(t/60), x=Math.round(t%60);
+    return (m?m+' min':'')+(m&&x?' ':'')+(x||!m?x+' sec':'');
+  }
+  function clock(t){return Math.floor(t/60)+':'+('0'+Math.round(t%60)).slice(-2)}
+  function secs(p){return (p.m>0?p.m*60:0)+(p.s>0?p.s:0)}
+
+  function drawSteps(){
+    $('steps').innerHTML=steps.map(function(p,i){
+      return '<div class="food"><div class="fr" style="margin-top:0">'+
+        '<div><label for="mm'+i+'">'+(i?'Then, minutes':'Minutes')+'</label><input id="mm'+i+'" data-i="'+i+'" data-k="m" type="number" inputmode="decimal" min="0" max="99" value="'+(p.m||0)+'"></div>'+
+        '<div><label for="ms'+i+'">Seconds</label><input id="ms'+i+'" data-i="'+i+'" data-k="s" type="number" inputmode="numeric" min="0" max="59" step="5" value="'+(p.s||0)+'"></div>'+
+        (steps.length>1?'<button class="x" type="button" data-cut="'+i+'" aria-label="Remove step '+(i+1)+'">×</button>':'')+'</div></div>';
+    }).join('');
+  }
+
+  function calc(){
+    var ok=s.pack>0&&s.mine>0, list=steps.map(secs).filter(function(t){return t>0});
+    $('pick').innerHTML=COMMON.map(function(w){return '<button type="button" data-w="'+w+'" aria-pressed="'+(w===s.pack)+'">'+w+'</button>'}).join('');
+    $('mh').textContent=ok?'In your '+s.mine+'W microwave':'In your microwave';
+    if(!ok||!list.length){$('mres').innerHTML='<p class="small">Enter both wattages and a time to see the result.</p>'}
+    else{
+      var out=list.map(function(t){return yours(t,s.pack)}), sum=function(a,b){return a+b};
+      var total=out.reduce(sum), diff=Math.round(total-list.reduce(sum));
+      var note=diff===0?'Same as the packet.':'That’s <b>'+words(Math.abs(diff))+'</b> '+(diff>0?'longer':'shorter')+' than the packet.';
+      $('mres').innerHTML=(out.length===1?'<div class="one">'+words(total)+'</div>'
+        :'<ol class="tl">'+out.map(function(t,i){return '<li><span class="at">Step '+(i+1)+'</span><span>'+(i?'Then':'Cook for')+' <b>'+words(t)+'</b></span></li>'}).join('')+
+         '<li><span class="at">Total</span><span><b>'+words(total)+'</b></span></li></ol>')+'<p class="small">'+note+'</p>';
+    }
+    var cols=[800,900,1000].filter(function(w){return w!==s.mine});
+    $('cs').textContent='Cheat sheet for '+(s.mine>0?s.mine:'your ')+'W';
+    $('ch').innerHTML='<tr><th scope="col">Packet time</th>'+cols.map(function(w){return '<th scope="col">'+w+'W packet</th>'}).join('')+'</tr>';
+    $('cb').innerHTML=s.mine>0?[1,2,3,4,5,6,7,8,10].map(function(m){return '<tr><th scope="row">'+m+' min</th>'+cols.map(function(w){return '<td>'+clock(yours(m*60,w))+'</td>'}).join('')+'</tr>'}).join(''):'';
+  }
+
+  function show(tab){
+    var m=tab==='micro';s.tab=m?'micro':'air';
+    $('air').hidden=m;$('micro').hidden=!m;
+    $('tabA').setAttribute('aria-selected',!m);$('tabM').setAttribute('aria-selected',m);
+  }
+  $('tabA').onclick=function(){show('air');keep()};
+  $('tabM').onclick=function(){show('micro');keep()};
+  $('wp').oninput=function(){s.pack=Math.round(+this.value)||0;calc();if(s.pack>0)keep()};
+  $('wm').oninput=function(){s.mine=Math.round(+this.value)||0;calc();if(s.mine>0)keep()};
+  $('pick').onclick=function(e){var w=e.target.getAttribute('data-w');if(!w)return;s.pack=+w;$('wp').value=w;calc();keep()};
+  $('steps').oninput=function(e){var d=e.target.dataset;steps[d.i][d.k]=parseFloat(e.target.value)||0;calc()};
+  $('steps').onclick=function(e){var i=e.target.getAttribute('data-cut');if(i===null)return;steps.splice(+i,1);drawSteps();calc()};
+  $('addstep').onclick=function(){steps.push({m:1,s:0});drawSteps();calc();$('mm'+(steps.length-1)).focus()};
+  // tapping a number selects it, so you can type straight over it
+  $('micro').addEventListener('focusin',function(e){if(e.target.type==='number')e.target.select()});
+
+  if(!(s.mine>0))s.mine=700;if(!(s.pack>0))s.pack=800;
+  $('wp').value=s.pack;$('wm').value=s.mine;
+  drawSteps();calc();show(s.tab);
 })();
 </script>
 </main>
